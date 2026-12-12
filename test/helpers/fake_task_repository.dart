@@ -4,7 +4,7 @@ import 'package:taskmanagement/features/tasks/domain/repositories/task_repositor
 /// In-memory repository used by widget tests.
 class FakeTaskRepository implements TaskRepository {
   FakeTaskRepository([List<Task>? initialTasks])
-      : _tasks = List<Task>.of(initialTasks ?? const <Task>[]);
+    : _tasks = List<Task>.of(initialTasks ?? const <Task>[]);
 
   final List<Task> _tasks;
 

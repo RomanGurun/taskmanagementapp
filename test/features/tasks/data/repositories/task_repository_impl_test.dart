@@ -141,9 +141,9 @@ void main() {
     });
 
     test('wraps add errors in TaskStorageException', () async {
-      when(() => dataSource.saveTask(any())).thenThrow(
-        const TaskStorageException('Could not save the task.'),
-      );
+      when(
+        () => dataSource.saveTask(any()),
+      ).thenThrow(const TaskStorageException('Could not save the task.'));
 
       await expectLater(
         failingRepository.addTask(buildTask()),
@@ -151,15 +151,66 @@ void main() {
       );
     });
 
-    test('wraps delete errors in TaskStorageException', () async {
-      when(() => dataSource.deleteTask(any())).thenThrow(
-        Exception('disk failure'),
+    test('wraps update errors in TaskStorageException', () async {
+      when(
+        () => dataSource.saveTask(any()),
+      ).thenThrow(Exception('disk failure'));
+
+      await expectLater(
+        failingRepository.updateTask(buildTask()),
+        throwsA(isA<TaskStorageException>()),
       );
+    });
+
+    test('wraps delete errors in TaskStorageException', () async {
+      when(
+        () => dataSource.deleteTask(any()),
+      ).thenThrow(Exception('disk failure'));
 
       await expectLater(
         failingRepository.deleteTask('a'),
         throwsA(isA<TaskStorageException>()),
       );
     });
+
+    test('isolates corrupt Hive entries while keeping valid tasks', () async {
+      var corruptCount = 0;
+      final localDataSource = HiveTaskLocalDataSource(
+        box,
+        onCorruptRecord: (_) => corruptCount++,
+      );
+      final resilientRepository = TaskRepositoryImpl(localDataSource);
+
+      await resilientRepository.addTask(buildTask(id: 'valid-1'));
+      await box.put('corrupt-entry', {'id': 'bad', 'dueDate': 'invalid-date'});
+      await box.put('non-map-entry', 'unexpected-string');
+
+      final tasks = await resilientRepository.getTasks();
+      expect(tasks.map((task) => task.id), ['valid-1']);
+      expect(corruptCount, 1);
+    });
+
+    test(
+      'throws TaskStorageException when accessing a closed Hive box',
+      () async {
+        final closedDataSource = HiveTaskLocalDataSource(box);
+        await box.close();
+
+        await expectLater(
+          closedDataSource.getTasks(),
+          throwsA(isA<TaskStorageException>()),
+        );
+        await expectLater(
+          closedDataSource.saveTask(TaskModel.fromEntity(buildTask())),
+          throwsA(isA<TaskStorageException>()),
+        );
+        await expectLater(
+          closedDataSource.deleteTask('a'),
+          throwsA(isA<TaskStorageException>()),
+        );
+
+        box = await Hive.openBox<dynamic>(boxName);
+      },
+    );
   });
 }
