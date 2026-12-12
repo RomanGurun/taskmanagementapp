@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../domain/entities/task.dart';
 import '../cubit/task_cubit.dart';
-import '../cubit/task_state.dart';
+import '../widgets/task_action_error_listener.dart';
 
 /// Shared create/edit form.
 class TaskFormScreen extends StatefulWidget {
@@ -21,8 +20,6 @@ class TaskFormScreen extends StatefulWidget {
 }
 
 class _TaskFormScreenState extends State<TaskFormScreen> {
-  static const Uuid _uuid = Uuid();
-
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
@@ -34,8 +31,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
   bool get _isSelectedDateInPast {
     final dueDate = _dueDate;
-    if (dueDate == null) return false;
-    return dateOnly(dueDate).isBefore(dateOnly(DateTime.now()));
+    if (dueDate == null || (widget.task?.isCompleted ?? false)) return false;
+    return Task.isDateBeforeToday(dueDate);
   }
 
   @override
@@ -66,19 +63,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return BlocListener<TaskCubit, TaskState>(
-      listenWhen: (previous, current) {
-        final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
-        return isTopRoute &&
-            current.actionErrorMessage != null &&
-            current.actionErrorMessage != previous.actionErrorMessage;
-      },
-      listener: (context, state) {
-        final error = state.actionErrorMessage;
-        if (error == null) return;
-        showAppSnackBar(context, error, isError: true);
-        context.read<TaskCubit>().clearActionError();
-      },
+    return TaskActionErrorListener(
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.isEditing ? 'Edit task' : 'New task'),
@@ -251,20 +236,14 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
     setState(() => _isSaving = true);
 
-    final task = Task(
-      id: widget.task?.id ?? _uuid.v4(),
-      title: _titleController.text.trim(),
-      description: _descriptionController.text.trim(),
-      priority: _priority,
-      dueDate: dateOnly(dueDate),
-      isCompleted: widget.task?.isCompleted ?? false,
-      createdAt: widget.task?.createdAt ?? DateTime.now(),
-    );
-
     final cubit = context.read<TaskCubit>();
-    final success = widget.isEditing
-        ? await cubit.updateTask(task)
-        : await cubit.addTask(task);
+    final success = await cubit.saveTask(
+      existingTask: widget.task,
+      title: _titleController.text,
+      description: _descriptionController.text,
+      priority: _priority,
+      dueDate: dueDate,
+    );
 
     if (!mounted) return;
 

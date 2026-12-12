@@ -48,19 +48,24 @@ class Task extends Equatable {
 
   String get statusLabel => isCompleted ? 'Completed' : 'Pending';
 
+  /// Strips the time component so calendar-day comparisons are stable.
+  static DateTime normalizeDate(DateTime date) {
+    return DateTime(date.year, date.month, date.day);
+  }
+
+  /// Returns `true` when [date] falls before [referenceDate]'s calendar day.
+  static bool isDateBeforeToday(DateTime date, [DateTime? referenceDate]) {
+    final today = normalizeDate(referenceDate ?? DateTime.now());
+    return normalizeDate(date).isBefore(today);
+  }
+
   /// A task is overdue when its due date is before today and it is not done.
   bool get isOverdue => isOverdueAt(DateTime.now());
 
   /// Deterministic overdue check against [referenceDate].
   bool isOverdueAt(DateTime referenceDate) {
     if (isCompleted) return false;
-    final today = DateTime(
-      referenceDate.year,
-      referenceDate.month,
-      referenceDate.day,
-    );
-    final due = DateTime(dueDate.year, dueDate.month, dueDate.day);
-    return due.isBefore(today);
+    return isDateBeforeToday(dueDate, referenceDate);
   }
 
   Task copyWith({

@@ -2,18 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/theme_cubit.dart';
-import '../../../../core/widgets/app_snackbar.dart';
-import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/empty_state.dart';
-import '../../domain/entities/task.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
+import '../utils/task_actions.dart';
+import '../widgets/task_action_error_listener.dart';
 import '../widgets/task_card.dart';
 import '../widgets/task_filter_bar.dart';
 import '../widgets/task_search_bar.dart';
 import '../widgets/task_stats_bar.dart';
-import 'task_detail_screen.dart';
-import 'task_form_screen.dart';
 
 /// Main screen showing every task with search, filters and statistics.
 class TaskListScreen extends StatefulWidget {
@@ -34,108 +31,112 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Tasks'),
-        actions: [
-          BlocBuilder<ThemeCubit, ThemeMode>(
-            builder: (context, themeMode) {
-              final isDark = themeMode == ThemeMode.dark;
-              return IconButton(
-                key: const Key('theme_toggle_button'),
-                tooltip: isDark
-                    ? 'Switch to light mode'
-                    : 'Switch to dark mode',
-                onPressed: () => context.read<ThemeCubit>().toggleTheme(),
-                icon: Icon(
-                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+    return TaskActionErrorListener(
+      child: BlocListener<TaskCubit, TaskState>(
+        listenWhen: (previous, current) =>
+            previous.searchQuery != current.searchQuery &&
+            current.searchQuery.isEmpty,
+        listener: (context, state) {
+          if (_searchController.text.isNotEmpty) {
+            _searchController.clear();
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('My Tasks'),
+            actions: [
+              BlocBuilder<ThemeCubit, ThemeMode>(
+                builder: (context, themeMode) {
+                  final isDark = themeMode == ThemeMode.dark;
+                  return IconButton(
+                    key: const Key('theme_toggle_button'),
+                    tooltip: isDark
+                        ? 'Switch to light mode'
+                        : 'Switch to dark mode',
+                    onPressed: () => context.read<ThemeCubit>().toggleTheme(),
+                    icon: Icon(
+                      isDark
+                          ? Icons.light_mode_rounded
+                          : Icons.dark_mode_rounded,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton(
+            key: const Key('add_task_fab'),
+            tooltip: 'New task',
+            onPressed: () => openTaskForm(context),
+            child: const Icon(Icons.add_rounded),
+          ),
+          body: BlocBuilder<TaskCubit, TaskState>(
+            builder: (context, state) {
+              if (state.isLoading && state.tasks.isEmpty) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (state.hasError && state.tasks.isEmpty) {
+                return AppErrorView(
+                  message: state.errorMessage ?? 'Please try again.',
+                  onRetry: context.read<TaskCubit>().loadTasks,
+                );
+              }
+
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Column(
+                      children: [
+                        if (state.tasks.isNotEmpty) ...[
+                          TaskStatsBar(
+                            total: state.totalCount,
+                            pending: state.pendingCount,
+                            completed: state.completedCount,
+                          ),
+                          const SizedBox(height: 14),
+                          TaskSearchBar(
+                            controller: _searchController,
+                            onChanged: context.read<TaskCubit>().searchChanged,
+                          ),
+                          const SizedBox(height: 10),
+                          TaskFilterBar(
+                            statusFilter: state.statusFilter,
+                            priorityFilter: state.priorityFilter,
+                            sortOption: state.sortOption,
+                            onStatusChanged: context
+                                .read<TaskCubit>()
+                                .statusFilterChanged,
+                            onPriorityChanged: context
+                                .read<TaskCubit>()
+                                .priorityFilterChanged,
+                            onSortChanged: context
+                                .read<TaskCubit>()
+                                .sortChanged,
+                            hasActiveFilters: state.hasActiveFilters,
+                            onClearFilters: () => _clearFilters(context),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        Expanded(
+                          child: _TaskList(
+                            state: state,
+                            onRefresh: context.read<TaskCubit>().refresh,
+                            onCreateTask: () => openTaskForm(context),
+                            onClearFilters: () => _clearFilters(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               );
             },
           ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        key: const Key('add_task_fab'),
-        tooltip: 'New task',
-        onPressed: () => _openTaskForm(context),
-        child: const Icon(Icons.add_rounded),
-      ),
-      body: BlocConsumer<TaskCubit, TaskState>(
-        listener: (context, state) {
-          if (state.searchQuery.isEmpty && _searchController.text.isNotEmpty) {
-            _searchController.clear();
-          }
-
-          final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
-          final actionError = state.actionErrorMessage;
-          if (!isTopRoute || actionError == null) return;
-
-          showAppSnackBar(context, actionError, isError: true);
-          context.read<TaskCubit>().clearActionError();
-        },
-        builder: (context, state) {
-          if (state.isLoading && state.tasks.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (state.hasError && state.tasks.isEmpty) {
-            return AppErrorView(
-              message: state.errorMessage ?? 'Please try again.',
-              onRetry: context.read<TaskCubit>().loadTasks,
-            );
-          }
-
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Column(
-                  children: [
-                    if (state.tasks.isNotEmpty) ...[
-                      TaskStatsBar(
-                        total: state.totalCount,
-                        pending: state.pendingCount,
-                        completed: state.completedCount,
-                      ),
-                      const SizedBox(height: 14),
-                      TaskSearchBar(
-                        controller: _searchController,
-                        onChanged: context.read<TaskCubit>().searchChanged,
-                      ),
-                      const SizedBox(height: 10),
-                      TaskFilterBar(
-                        statusFilter: state.statusFilter,
-                        priorityFilter: state.priorityFilter,
-                        sortOption: state.sortOption,
-                        onStatusChanged: context
-                            .read<TaskCubit>()
-                            .statusFilterChanged,
-                        onPriorityChanged: context
-                            .read<TaskCubit>()
-                            .priorityFilterChanged,
-                        onSortChanged: context.read<TaskCubit>().sortChanged,
-                        hasActiveFilters: state.hasActiveFilters,
-                        onClearFilters: () => _clearFilters(context),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    Expanded(
-                      child: _TaskList(
-                        state: state,
-                        onRefresh: context.read<TaskCubit>().refresh,
-                        onCreateTask: () => _openTaskForm(context),
-                        onClearFilters: () => _clearFilters(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+        ),
       ),
     );
   }
@@ -143,12 +144,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   void _clearFilters(BuildContext context) {
     _searchController.clear();
     context.read<TaskCubit>().clearFilters();
-  }
-
-  Future<void> _openTaskForm(BuildContext context, {Task? task}) async {
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => TaskFormScreen(task: task)));
   }
 }
 
@@ -212,41 +207,12 @@ class _TaskList extends StatelessWidget {
                   key: ValueKey('task_card_${task.id}'),
                   task: task,
                   onToggle: () => cubit.toggleCompletion(task.id),
-                  onTap: () => _openTaskDetail(context, task),
-                  onEdit: () => _openEditForm(context, task),
-                  onDelete: () => _confirmDelete(context, task),
+                  onTap: () => openTaskDetail(context, task),
+                  onEdit: () => openTaskForm(context, task: task),
+                  onDelete: () => confirmAndDeleteTask(context, task),
                 );
               },
             ),
     );
-  }
-
-  Future<void> _openTaskDetail(BuildContext context, Task task) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => TaskDetailScreen(taskId: task.id)),
-    );
-  }
-
-  Future<void> _openEditForm(BuildContext context, Task task) async {
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => TaskFormScreen(task: task)));
-  }
-
-  Future<void> _confirmDelete(BuildContext context, Task task) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Delete task?',
-      message: '"${task.title}" will be permanently removed.',
-    );
-
-    if (!confirmed || !context.mounted) return;
-
-    final cubit = context.read<TaskCubit>();
-    final success = await cubit.deleteTask(task.id);
-
-    if (success && context.mounted) {
-      showAppSnackBar(context, 'Task deleted.');
-    }
   }
 }

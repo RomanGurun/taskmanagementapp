@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../domain/entities/task.dart';
@@ -12,9 +13,52 @@ import 'task_state.dart';
 /// widget. Actions return `true` when persistence succeeded so the UI can
 /// decide whether to close a form or show feedback.
 class TaskCubit extends Cubit<TaskState> {
-  TaskCubit(this._repository) : super(const TaskState());
+  TaskCubit(
+    this._repository, {
+    String Function()? idGenerator,
+    DateTime Function()? clock,
+  }) : _idGenerator = idGenerator ?? _defaultIdGenerator,
+       _clock = clock ?? DateTime.now,
+       super(const TaskState());
+
+  static const Uuid _uuid = Uuid();
+
+  static String _defaultIdGenerator() => _uuid.v4();
 
   final TaskRepository _repository;
+  final String Function() _idGenerator;
+  final DateTime Function() _clock;
+
+  Future<bool> saveTask({
+    Task? existingTask,
+    required String title,
+    String description = '',
+    required Priority priority,
+    required DateTime dueDate,
+  }) {
+    final normalizedDueDate = Task.normalizeDate(dueDate);
+    if (existingTask != null) {
+      return updateTask(
+        existingTask.copyWith(
+          title: title,
+          description: description,
+          priority: priority,
+          dueDate: normalizedDueDate,
+        ),
+      );
+    }
+
+    return addTask(
+      Task(
+        id: _idGenerator(),
+        title: title,
+        description: description,
+        priority: priority,
+        dueDate: normalizedDueDate,
+        createdAt: _clock(),
+      ),
+    );
+  }
 
   Future<void> loadTasks({bool isRefresh = false}) async {
     if (isRefresh) {
