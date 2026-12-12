@@ -1,0 +1,85 @@
+import 'package:equatable/equatable.dart';
+
+/// Priority levels supported by a task.
+enum Priority { low, medium, high }
+
+extension PriorityX on Priority {
+  String get label => switch (this) {
+        Priority.low => 'Low',
+        Priority.medium => 'Medium',
+        Priority.high => 'High',
+      };
+
+  /// Higher value means higher priority. Used for sorting.
+  int get weight => switch (this) {
+        Priority.low => 0,
+        Priority.medium => 1,
+        Priority.high => 2,
+      };
+}
+
+/// Core task entity used by the whole application.
+///
+/// This class is storage agnostic: the data layer is responsible for
+/// converting it to and from the local persistence format.
+class Task extends Equatable {
+  const Task({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.priority = Priority.medium,
+    required this.dueDate,
+    this.isCompleted = false,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final Priority priority;
+  final DateTime dueDate;
+  final bool isCompleted;
+  final DateTime createdAt;
+
+  bool get isPending => !isCompleted;
+
+  /// A task is overdue when its due date is before today and it is not done.
+  bool get isOverdue {
+    if (isCompleted) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    return due.isBefore(today);
+  }
+
+  Task copyWith({
+    String? id,
+    String? title,
+    String? description,
+    Priority? priority,
+    DateTime? dueDate,
+    bool? isCompleted,
+    DateTime? createdAt,
+  }) {
+    return Task(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      priority: priority ?? this.priority,
+      dueDate: dueDate ?? this.dueDate,
+      isCompleted: isCompleted ?? this.isCompleted,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        title,
+        description,
+        priority,
+        dueDate,
+        isCompleted,
+        createdAt,
+      ];
+}
