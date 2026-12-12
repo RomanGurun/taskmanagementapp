@@ -16,8 +16,18 @@ class TaskCubit extends Cubit<TaskState> {
 
   final TaskRepository _repository;
 
-  Future<void> loadTasks() async {
-    emit(state.copyWith(status: TaskListStatus.loading, clearError: true));
+  Future<void> loadTasks({bool isRefresh = false}) async {
+    if (isRefresh) {
+      emit(state.copyWith(isRefreshing: true, clearActionError: true));
+    } else {
+      emit(
+        state.copyWith(
+          status: TaskListStatus.loading,
+          clearError: true,
+          clearActionError: true,
+        ),
+      );
+    }
 
     try {
       final tasks = await _repository.getTasks();
@@ -25,80 +35,140 @@ class TaskCubit extends Cubit<TaskState> {
         state.copyWith(
           status: TaskListStatus.success,
           tasks: tasks,
+          isRefreshing: false,
           clearError: true,
+          clearActionError: true,
         ),
       );
     } on Object catch (error) {
-      emit(
-        state.copyWith(
-          status: TaskListStatus.failure,
-          errorMessage: _messageFor(error),
-        ),
-      );
+      final message = _messageFor(error);
+      if (isRefresh && state.tasks.isNotEmpty) {
+        emit(state.copyWith(isRefreshing: false, actionErrorMessage: message));
+      } else {
+        emit(
+          state.copyWith(
+            status: TaskListStatus.failure,
+            isRefreshing: false,
+            errorMessage: message,
+          ),
+        );
+      }
     }
   }
 
-  Future<void> refresh() => loadTasks();
+  Future<void> refresh() => loadTasks(isRefresh: true);
 
   Future<bool> addTask(Task task) async {
     try {
-      await _repository.addTask(task);
+      final normalized = _normalizeAndValidate(task);
+      if (state.tasks.any((item) => item.id == normalized.id)) {
+        emit(
+          state.copyWith(
+            actionErrorMessage: 'A task with this ID already exists.',
+          ),
+        );
+        return false;
+      }
+
+      await _repository.addTask(normalized);
       emit(
         state.copyWith(
           status: TaskListStatus.success,
-          tasks: [...state.tasks, task],
+          tasks: [...state.tasks, normalized],
           clearError: true,
+          clearActionError: true,
         ),
       );
       return true;
     } on Object catch (error) {
-      emit(state.copyWith(errorMessage: _messageFor(error)));
+      emit(state.copyWith(actionErrorMessage: _messageFor(error)));
       return false;
     }
   }
 
   Future<bool> updateTask(Task task) async {
-    final index = state.tasks.indexWhere((item) => item.id == task.id);
+    if (state.busyTaskIds.contains(task.id)) return false;
 
-    if (index == -1) {
-      emit(state.copyWith(errorMessage: 'This task no longer exists.'));
+    if (!state.tasks.any((item) => item.id == task.id)) {
+      emit(state.copyWith(actionErrorMessage: 'This task no longer exists.'));
       return false;
     }
 
+    final Task normalized;
     try {
-      await _repository.updateTask(task);
-      final updatedTasks = [...state.tasks]..[index] = task;
+      normalized = _normalizeAndValidate(task);
+    } on Object catch (error) {
+      emit(state.copyWith(actionErrorMessage: _messageFor(error)));
+      return false;
+    }
+
+    emit(state.copyWith(busyTaskIds: {...state.busyTaskIds, normalized.id}));
+
+    try {
+      await _repository.updateTask(normalized);
+      final updatedTasks = state.tasks
+          .map((item) => item.id == normalized.id ? normalized : item)
+          .toList();
       emit(
         state.copyWith(
           status: TaskListStatus.success,
           tasks: updatedTasks,
           clearError: true,
+          clearActionError: true,
+          busyTaskIds: _withoutBusyId(normalized.id),
         ),
       );
       return true;
     } on Object catch (error) {
-      emit(state.copyWith(errorMessage: _messageFor(error)));
+      emit(
+        state.copyWith(
+          actionErrorMessage: _messageFor(error),
+          busyTaskIds: _withoutBusyId(normalized.id),
+        ),
+      );
       return false;
     }
   }
 
   Future<bool> deleteTask(String id) async {
+    if (state.busyTaskIds.contains(id)) return false;
+
     if (!state.tasks.any((task) => task.id == id)) {
-      emit(state.copyWith(errorMessage: 'This task no longer exists.'));
+      emit(state.copyWith(actionErrorMessage: 'This task no longer exists.'));
       return false;
     }
 
+    emit(state.copyWith(busyTaskIds: {...state.busyTaskIds, id}));
+
     try {
       await _repository.deleteTask(id);
+      final remainingTasks = state.tasks
+          .where((task) => task.id != id)
+          .toList();
       emit(
         state.copyWith(
-          tasks: state.tasks.where((task) => task.id != id).toList(),
+          status: TaskListStatus.success,
+          tasks: remainingTasks,
+          searchQuery: remainingTasks.isEmpty ? '' : state.searchQuery,
+          statusFilter: remainingTasks.isEmpty
+              ? StatusFilter.all
+              : state.statusFilter,
+          priorityFilter: remainingTasks.isEmpty
+              ? PriorityFilter.all
+              : state.priorityFilter,
           clearError: true,
+          clearActionError: true,
+          busyTaskIds: _withoutBusyId(id),
         ),
       );
       return true;
     } on Object catch (error) {
-      emit(state.copyWith(errorMessage: _messageFor(error)));
+      emit(
+        state.copyWith(
+          actionErrorMessage: _messageFor(error),
+          busyTaskIds: _withoutBusyId(id),
+        ),
+      );
       return false;
     }
   }
@@ -107,7 +177,7 @@ class TaskCubit extends Cubit<TaskState> {
     final task = state.tasks.where((item) => item.id == id).firstOrNull;
 
     if (task == null) {
-      emit(state.copyWith(errorMessage: 'This task no longer exists.'));
+      emit(state.copyWith(actionErrorMessage: 'This task no longer exists.'));
       return false;
     }
 
@@ -143,6 +213,45 @@ class TaskCubit extends Cubit<TaskState> {
   void clearError() {
     if (state.errorMessage == null) return;
     emit(state.copyWith(clearError: true));
+  }
+
+  void clearActionError() {
+    if (state.actionErrorMessage == null) return;
+    emit(state.copyWith(clearActionError: true));
+  }
+
+  Set<String> _withoutBusyId(String id) {
+    return state.busyTaskIds.where((item) => item != id).toSet();
+  }
+
+  Task _normalizeAndValidate(Task task) {
+    final trimmedId = task.id.trim();
+    if (trimmedId.isEmpty) {
+      throw const TaskValidationException('Task ID is required.');
+    }
+
+    final trimmedTitle = task.title.trim();
+    if (trimmedTitle.isEmpty) {
+      throw const TaskValidationException('Title is required.');
+    }
+    if (trimmedTitle.length > Task.maxTitleLength) {
+      throw const TaskValidationException(
+        'Title must be ${Task.maxTitleLength} characters or fewer.',
+      );
+    }
+
+    final trimmedDescription = task.description.trim();
+    if (trimmedDescription.length > Task.maxDescriptionLength) {
+      throw const TaskValidationException(
+        'Description must be ${Task.maxDescriptionLength} characters or fewer.',
+      );
+    }
+
+    return task.copyWith(
+      id: trimmedId,
+      title: trimmedTitle,
+      description: trimmedDescription,
+    );
   }
 
   String _messageFor(Object error) {

@@ -8,19 +8,31 @@ import 'task_local_data_source.dart';
 ///
 /// Tasks are stored as plain maps so no generated adapters are required.
 class HiveTaskLocalDataSource implements TaskLocalDataSource {
-  HiveTaskLocalDataSource(this._box);
+  HiveTaskLocalDataSource(
+    this._box, {
+    void Function(Object error)? onCorruptRecord,
+  }) : _onCorruptRecord = onCorruptRecord;
 
-  static const String boxName = 'tasks_box';
+  static const String boxName = 'tasks_box_v2';
+  static const String legacyBoxName = 'tasks_box';
 
   final Box<dynamic> _box;
+  final void Function(Object error)? _onCorruptRecord;
 
   @override
   Future<List<TaskModel>> getTasks() async {
     try {
-      return _box.values
-          .whereType<Map<dynamic, dynamic>>()
-          .map(TaskModel.fromMap)
-          .toList(growable: false);
+      final tasks = <TaskModel>[];
+      for (final value in _box.values) {
+        if (value is! Map<dynamic, dynamic>) continue;
+        try {
+          tasks.add(TaskModel.fromMap(value));
+        } on FormatException catch (error) {
+          // Isolate corrupt entries so one bad record never blocks valid tasks.
+          _onCorruptRecord?.call(error);
+        }
+      }
+      return List<TaskModel>.unmodifiable(tasks);
     } on TaskStorageException {
       rethrow;
     } catch (error) {

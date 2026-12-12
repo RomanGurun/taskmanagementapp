@@ -17,10 +17,7 @@ class TaskRepositoryImpl implements TaskRepository {
     } on TaskStorageException {
       rethrow;
     } catch (error) {
-      throw TaskStorageException(
-        'Could not load your tasks.',
-        cause: error,
-      );
+      throw TaskStorageException('Could not load your tasks.', cause: error);
     }
   }
 
@@ -41,10 +38,7 @@ class TaskRepositoryImpl implements TaskRepository {
     } on TaskStorageException {
       rethrow;
     } catch (error) {
-      throw TaskStorageException(
-        'Could not delete the task.',
-        cause: error,
-      );
+      throw TaskStorageException('Could not delete the task.', cause: error);
     }
   }
 

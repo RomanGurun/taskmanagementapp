@@ -15,6 +15,8 @@ class TaskModel {
     required this.createdAt,
   });
 
+  static const int currentSchemaVersion = 1;
+
   factory TaskModel.fromEntity(Task task) {
     return TaskModel(
       id: task.id,
@@ -30,23 +32,52 @@ class TaskModel {
   factory TaskModel.fromMap(Map<dynamic, dynamic> map) {
     final id = map['id'];
     final title = map['title'];
-    final dueDate = map['dueDate'];
-    final createdAt = map['createdAt'];
+    final rawDueDate = map['dueDate'];
+    final rawCreatedAt = map['createdAt'];
+    final rawDescription = map['description'];
+    final rawCompleted = map['isCompleted'];
 
-    if (id is! String || title is! String || dueDate is! String) {
+    if (id is! String ||
+        id.trim().isEmpty ||
+        title is! String ||
+        title.trim().isEmpty ||
+        rawDueDate is! String) {
       throw const FormatException('Stored task is missing required fields.');
+    }
+
+    final parsedDueDate = DateTime.tryParse(rawDueDate);
+    if (parsedDueDate == null) {
+      throw const FormatException('Stored task has an invalid dueDate.');
+    }
+
+    final DateTime parsedCreatedAt;
+    if (rawCreatedAt == null) {
+      parsedCreatedAt = parsedDueDate;
+    } else if (rawCreatedAt is String) {
+      final parsed = DateTime.tryParse(rawCreatedAt);
+      if (parsed == null) {
+        throw const FormatException('Stored task has an invalid createdAt.');
+      }
+      parsedCreatedAt = parsed;
+    } else {
+      throw const FormatException('Stored task has an invalid createdAt.');
+    }
+
+    if (rawDescription != null && rawDescription is! String) {
+      throw const FormatException('Stored task has an invalid description.');
+    }
+    if (rawCompleted != null && rawCompleted is! bool) {
+      throw const FormatException('Stored task has an invalid isCompleted.');
     }
 
     return TaskModel(
       id: id,
       title: title,
-      description: map['description'] as String? ?? '',
+      description: rawDescription as String? ?? '',
       priority: _priorityFromName(map['priority']),
-      dueDate: DateTime.parse(dueDate),
-      isCompleted: map['isCompleted'] as bool? ?? false,
-      createdAt: createdAt is String
-          ? DateTime.parse(createdAt)
-          : DateTime.parse(dueDate),
+      dueDate: parsedDueDate,
+      isCompleted: rawCompleted as bool? ?? false,
+      createdAt: parsedCreatedAt,
     );
   }
 
@@ -72,6 +103,7 @@ class TaskModel {
 
   Map<String, dynamic> toMap() {
     return {
+      'schemaVersion': currentSchemaVersion,
       'id': id,
       'title': title,
       'description': description,

@@ -14,6 +14,9 @@ class TaskState extends Equatable {
     this.priorityFilter = PriorityFilter.all,
     this.sortOption = SortOption.dueDate,
     this.errorMessage,
+    this.actionErrorMessage,
+    this.isRefreshing = false,
+    this.busyTaskIds = const <String>{},
   });
 
   final TaskListStatus status;
@@ -23,6 +26,9 @@ class TaskState extends Equatable {
   final PriorityFilter priorityFilter;
   final SortOption sortOption;
   final String? errorMessage;
+  final String? actionErrorMessage;
+  final bool isRefreshing;
+  final Set<String> busyTaskIds;
 
   bool get isLoading =>
       status == TaskListStatus.loading || status == TaskListStatus.initial;
@@ -75,13 +81,35 @@ class TaskState extends Equatable {
       }
 
       return switch (sortOption) {
-        SortOption.dueDate => a.dueDate.compareTo(b.dueDate),
-        SortOption.priority => b.priority.weight.compareTo(a.priority.weight),
-        SortOption.recent => b.createdAt.compareTo(a.createdAt),
+        SortOption.dueDate => _compareByDueDate(a, b),
+        SortOption.priority => _compareByPriority(a, b),
+        SortOption.recent => _compareByRecent(a, b),
       };
     });
 
     return filtered;
+  }
+
+  static int _compareByDueDate(Task a, Task b) {
+    final byDate = a.dueDate.compareTo(b.dueDate);
+    if (byDate != 0) return byDate;
+    final byPriority = b.priority.weight.compareTo(a.priority.weight);
+    if (byPriority != 0) return byPriority;
+    return b.createdAt.compareTo(a.createdAt);
+  }
+
+  static int _compareByPriority(Task a, Task b) {
+    final byPriority = b.priority.weight.compareTo(a.priority.weight);
+    if (byPriority != 0) return byPriority;
+    final byDate = a.dueDate.compareTo(b.dueDate);
+    if (byDate != 0) return byDate;
+    return b.createdAt.compareTo(a.createdAt);
+  }
+
+  static int _compareByRecent(Task a, Task b) {
+    final byCreated = b.createdAt.compareTo(a.createdAt);
+    if (byCreated != 0) return byCreated;
+    return a.dueDate.compareTo(b.dueDate);
   }
 
   TaskState copyWith({
@@ -93,6 +121,10 @@ class TaskState extends Equatable {
     SortOption? sortOption,
     String? errorMessage,
     bool clearError = false,
+    String? actionErrorMessage,
+    bool clearActionError = false,
+    bool? isRefreshing,
+    Set<String>? busyTaskIds,
   }) {
     return TaskState(
       status: status ?? this.status,
@@ -102,17 +134,25 @@ class TaskState extends Equatable {
       priorityFilter: priorityFilter ?? this.priorityFilter,
       sortOption: sortOption ?? this.sortOption,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      actionErrorMessage: clearActionError
+          ? null
+          : (actionErrorMessage ?? this.actionErrorMessage),
+      isRefreshing: isRefreshing ?? this.isRefreshing,
+      busyTaskIds: busyTaskIds ?? this.busyTaskIds,
     );
   }
 
   @override
   List<Object?> get props => [
-        status,
-        tasks,
-        searchQuery,
-        statusFilter,
-        priorityFilter,
-        sortOption,
-        errorMessage,
-      ];
+    status,
+    tasks,
+    searchQuery,
+    statusFilter,
+    priorityFilter,
+    sortOption,
+    errorMessage,
+    actionErrorMessage,
+    isRefreshing,
+    busyTaskIds,
+  ];
 }

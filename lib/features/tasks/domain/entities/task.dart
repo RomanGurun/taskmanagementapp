@@ -5,17 +5,17 @@ enum Priority { low, medium, high }
 
 extension PriorityX on Priority {
   String get label => switch (this) {
-        Priority.low => 'Low',
-        Priority.medium => 'Medium',
-        Priority.high => 'High',
-      };
+    Priority.low => 'Low',
+    Priority.medium => 'Medium',
+    Priority.high => 'High',
+  };
 
   /// Higher value means higher priority. Used for sorting.
   int get weight => switch (this) {
-        Priority.low => 0,
-        Priority.medium => 1,
-        Priority.high => 2,
-      };
+    Priority.low => 0,
+    Priority.medium => 1,
+    Priority.high => 2,
+  };
 }
 
 /// Core task entity used by the whole application.
@@ -33,6 +33,9 @@ class Task extends Equatable {
     required this.createdAt,
   });
 
+  static const int maxTitleLength = 100;
+  static const int maxDescriptionLength = 300;
+
   final String id;
   final String title;
   final String description;
@@ -43,11 +46,19 @@ class Task extends Equatable {
 
   bool get isPending => !isCompleted;
 
+  String get statusLabel => isCompleted ? 'Completed' : 'Pending';
+
   /// A task is overdue when its due date is before today and it is not done.
-  bool get isOverdue {
+  bool get isOverdue => isOverdueAt(DateTime.now());
+
+  /// Deterministic overdue check against [referenceDate].
+  bool isOverdueAt(DateTime referenceDate) {
     if (isCompleted) return false;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DateTime(
+      referenceDate.year,
+      referenceDate.month,
+      referenceDate.day,
+    );
     final due = DateTime(dueDate.year, dueDate.month, dueDate.day);
     return due.isBefore(today);
   }
@@ -74,12 +85,12 @@ class Task extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        title,
-        description,
-        priority,
-        dueDate,
-        isCompleted,
-        createdAt,
-      ];
+    id,
+    title,
+    description,
+    priority,
+    dueDate,
+    isCompleted,
+    createdAt,
+  ];
 }
