@@ -528,6 +528,89 @@ void main() {
       },
     );
 
+    test(
+      'saveTask creates new tasks with generated id and updates existing tasks',
+      () async {
+        when(() => repository.addTask(any())).thenAnswer((_) async {});
+        when(() => repository.updateTask(any())).thenAnswer((_) async {});
+
+        final fixedNow = DateTime(2026, 12, 12, 10, 30);
+        final cubit = TaskCubit(
+          repository,
+          idGenerator: () => 'generated-1',
+          clock: () => fixedNow,
+        );
+
+        final created = await cubit.saveTask(
+          title: '  New task  ',
+          description: '  Notes  ',
+          priority: Priority.high,
+          dueDate: DateTime(2026, 12, 20, 15, 45),
+        );
+        expect(created, isTrue);
+        expect(cubit.state.tasks.single.id, 'generated-1');
+        expect(cubit.state.tasks.single.title, 'New task');
+        expect(cubit.state.tasks.single.description, 'Notes');
+        expect(cubit.state.tasks.single.dueDate, DateTime(2026, 12, 20));
+        expect(cubit.state.tasks.single.createdAt, fixedNow);
+
+        final updated = await cubit.saveTask(
+          existingTask: cubit.state.tasks.single,
+          title: 'Edited task',
+          description: 'Updated notes',
+          priority: Priority.low,
+          dueDate: DateTime(2026, 12, 25, 8),
+        );
+        expect(updated, isTrue);
+        expect(cubit.state.tasks.single.id, 'generated-1');
+        expect(cubit.state.tasks.single.title, 'Edited task');
+        expect(cubit.state.tasks.single.priority, Priority.low);
+        expect(cubit.state.tasks.single.dueDate, DateTime(2026, 12, 25));
+
+        await cubit.close();
+      },
+    );
+
+    test('saveTask creates new tasks with generated id and updates existing tasks', () async {
+      when(() => repository.addTask(any())).thenAnswer((_) async {});
+      when(() => repository.updateTask(any())).thenAnswer((_) async {});
+
+      final fixedNow = DateTime(2026, 12, 12, 10, 30);
+      final cubit = TaskCubit(
+        repository,
+        idGenerator: () => 'generated-1',
+        clock: () => fixedNow,
+      );
+
+      final created = await cubit.saveTask(
+        title: '  New task  ',
+        description: '  Notes  ',
+        priority: Priority.high,
+        dueDate: DateTime(2026, 12, 20, 15, 45),
+      );
+      expect(created, isTrue);
+      expect(cubit.state.tasks.single.id, 'generated-1');
+      expect(cubit.state.tasks.single.title, 'New task');
+      expect(cubit.state.tasks.single.description, 'Notes');
+      expect(cubit.state.tasks.single.dueDate, DateTime(2026, 12, 20));
+      expect(cubit.state.tasks.single.createdAt, fixedNow);
+
+      final updated = await cubit.saveTask(
+        existingTask: cubit.state.tasks.single,
+        title: 'Edited task',
+        description: 'Updated notes',
+        priority: Priority.low,
+        dueDate: DateTime(2026, 12, 25, 8),
+      );
+      expect(updated, isTrue);
+      expect(cubit.state.tasks.single.id, 'generated-1');
+      expect(cubit.state.tasks.single.title, 'Edited task');
+      expect(cubit.state.tasks.single.priority, Priority.low);
+      expect(cubit.state.tasks.single.dueDate, DateTime(2026, 12, 25));
+
+      await cubit.close();
+    });
+
     test('clears filters', () async {
       final cubit = TaskCubit(repository)
         ..searchChanged('report')
