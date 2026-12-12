@@ -40,17 +40,17 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 20),
@@ -71,9 +71,11 @@ class AppErrorView extends StatelessWidget {
   const AppErrorView({
     required this.message,
     required this.onRetry,
+    this.title = 'Could not load tasks',
     super.key,
   });
 
+  final String title;
   final String message;
   final VoidCallback onRetry;
 
@@ -81,7 +83,7 @@ class AppErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return EmptyState(
       icon: Icons.cloud_off_rounded,
-      title: 'Could not load tasks',
+      title: title,
       message: message,
       actionLabel: 'Try again',
       onAction: onRetry,

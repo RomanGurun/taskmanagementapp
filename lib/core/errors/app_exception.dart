@@ -16,3 +16,11 @@ class TaskStorageException extends AppException {
   @override
   String toString() => 'TaskStorageException: $message';
 }
+
+/// Thrown when task input violates domain constraints.
+class TaskValidationException extends AppException {
+  const TaskValidationException(super.message, {super.cause});
+
+  @override
+  String toString() => 'TaskValidationException: $message';
+}
