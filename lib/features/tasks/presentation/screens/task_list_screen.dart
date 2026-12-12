@@ -12,6 +12,7 @@ import '../widgets/task_card.dart';
 import '../widgets/task_filter_bar.dart';
 import '../widgets/task_search_bar.dart';
 import '../widgets/task_stats_bar.dart';
+import 'task_detail_screen.dart';
 import 'task_form_screen.dart';
 
 /// Main screen showing every task with search, filters and statistics.
@@ -42,7 +43,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
               final isDark = themeMode == ThemeMode.dark;
               return IconButton(
                 key: const Key('theme_toggle_button'),
-                tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+                tooltip: isDark
+                    ? 'Switch to light mode'
+                    : 'Switch to dark mode',
                 onPressed: () => context.read<ThemeCubit>().toggleTheme(),
                 icon: Icon(
                   isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
@@ -61,11 +64,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
       ),
       body: BlocConsumer<TaskCubit, TaskState>(
         listener: (context, state) {
-          final errorMessage = state.errorMessage;
-          if (errorMessage == null) return;
+          if (state.searchQuery.isEmpty && _searchController.text.isNotEmpty) {
+            _searchController.clear();
+          }
 
-          showAppSnackBar(context, errorMessage, isError: true);
-          context.read<TaskCubit>().clearError();
+          final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
+          final actionError = state.actionErrorMessage;
+          if (!isTopRoute || actionError == null) return;
+
+          showAppSnackBar(context, actionError, isError: true);
+          context.read<TaskCubit>().clearActionError();
         },
         builder: (context, state) {
           if (state.isLoading && state.tasks.isEmpty) {
@@ -102,10 +110,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         statusFilter: state.statusFilter,
                         priorityFilter: state.priorityFilter,
                         sortOption: state.sortOption,
-                        onStatusChanged:
-                            context.read<TaskCubit>().statusFilterChanged,
-                        onPriorityChanged:
-                            context.read<TaskCubit>().priorityFilterChanged,
+                        onStatusChanged: context
+                            .read<TaskCubit>()
+                            .statusFilterChanged,
+                        onPriorityChanged: context
+                            .read<TaskCubit>()
+                            .priorityFilterChanged,
                         onSortChanged: context.read<TaskCubit>().sortChanged,
                         hasActiveFilters: state.hasActiveFilters,
                         onClearFilters: () => _clearFilters(context),
@@ -136,11 +146,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Future<void> _openTaskForm(BuildContext context, {Task? task}) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => TaskFormScreen(task: task),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => TaskFormScreen(task: task)));
   }
 }
 
@@ -195,14 +203,16 @@ class _TaskList extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(top: 4, bottom: 96),
               itemCount: visibleTasks.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final task = visibleTasks[index];
                 final cubit = context.read<TaskCubit>();
 
                 return TaskCard(
+                  key: ValueKey('task_card_${task.id}'),
                   task: task,
                   onToggle: () => cubit.toggleCompletion(task.id),
+                  onTap: () => _openTaskDetail(context, task),
                   onEdit: () => _openEditForm(context, task),
                   onDelete: () => _confirmDelete(context, task),
                 );
@@ -211,12 +221,16 @@ class _TaskList extends StatelessWidget {
     );
   }
 
-  Future<void> _openEditForm(BuildContext context, Task task) async {
+  Future<void> _openTaskDetail(BuildContext context, Task task) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => TaskFormScreen(task: task),
-      ),
+      MaterialPageRoute(builder: (_) => TaskDetailScreen(taskId: task.id)),
     );
+  }
+
+  Future<void> _openEditForm(BuildContext context, Task task) async {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => TaskFormScreen(task: task)));
   }
 
   Future<void> _confirmDelete(BuildContext context, Task task) async {

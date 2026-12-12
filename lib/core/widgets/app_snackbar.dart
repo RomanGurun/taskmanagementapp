@@ -15,9 +15,7 @@ void showAppSnackBar(
       SnackBar(
         content: Text(
           message,
-          style: TextStyle(
-            color: isError ? colorScheme.onError : null,
-          ),
+          style: TextStyle(color: isError ? colorScheme.onError : null),
         ),
         backgroundColor: isError ? colorScheme.error : null,
       ),

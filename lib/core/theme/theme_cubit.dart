@@ -7,11 +7,11 @@ import 'package:hive_ce/hive.dart';
 /// The box is optional so widget tests can create a cubit without Hive.
 class ThemeCubit extends Cubit<ThemeMode> {
   ThemeCubit([this._settingsBox])
-      : super(
-          _settingsBox?.get(_darkModeKey) == true
-              ? ThemeMode.dark
-              : ThemeMode.light,
-        );
+    : super(
+        _settingsBox?.get(_darkModeKey) == true
+            ? ThemeMode.dark
+            : ThemeMode.light,
+      );
 
   static const String _darkModeKey = 'dark_mode';
 

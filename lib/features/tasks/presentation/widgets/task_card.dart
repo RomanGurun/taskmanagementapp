@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/task.dart';
 import 'priority_badge.dart';
+import 'status_badge.dart';
 
 /// Card representation of a task in the task list.
 class TaskCard extends StatelessWidget {
   const TaskCard({
     required this.task,
     required this.onToggle,
+    required this.onTap,
     required this.onEdit,
     required this.onDelete,
     super.key,
@@ -16,6 +18,7 @@ class TaskCard extends StatelessWidget {
 
   final Task task;
   final VoidCallback onToggle;
+  final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -28,26 +31,35 @@ class TaskCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: task.isCompleted
+          ? colorScheme.surfaceContainerLow
+          : colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: isOverdue
+              ? colorScheme.error.withValues(alpha: 0.45)
+              : colorScheme.outlineVariant.withValues(alpha: 0.55),
         ),
       ),
       child: InkWell(
-        onTap: onEdit,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(6, 10, 6, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Checkbox(
-                key: ValueKey('task_checkbox_${task.id}'),
-                value: task.isCompleted,
-                onChanged: (_) => onToggle(),
-                shape: const CircleBorder(),
+              Semantics(
+                label: task.isCompleted
+                    ? 'Mark ${task.title} as pending'
+                    : 'Mark ${task.title} as completed',
+                child: Checkbox(
+                  key: ValueKey('task_checkbox_${task.id}'),
+                  value: task.isCompleted,
+                  onChanged: (_) => onToggle(),
+                  shape: const CircleBorder(),
+                ),
               ),
               Expanded(
                 child: Column(
@@ -60,8 +72,9 @@ class TaskCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        decoration:
-                            task.isCompleted ? TextDecoration.lineThrough : null,
+                        decoration: task.isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
                         color: task.isCompleted
                             ? colorScheme.onSurfaceVariant
                             : colorScheme.onSurface,
@@ -80,11 +93,12 @@ class TaskCard extends StatelessWidget {
                     ],
                     const SizedBox(height: 10),
                     Wrap(
-                      spacing: 10,
+                      spacing: 8,
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         PriorityBadge(priority: task.priority),
+                        StatusBadge(isCompleted: task.isCompleted),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -122,15 +136,32 @@ class TaskCard extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                key: ValueKey('task_delete_${task.id}'),
-                tooltip: 'Delete task',
-                visualDensity: VisualDensity.compact,
-                onPressed: onDelete,
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: ValueKey('task_edit_${task.id}'),
+                    tooltip: 'Edit task',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onEdit,
+                    icon: Icon(
+                      Icons.edit_outlined,
+                      size: 20,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  IconButton(
+                    key: ValueKey('task_delete_${task.id}'),
+                    tooltip: 'Delete task',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onDelete,
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

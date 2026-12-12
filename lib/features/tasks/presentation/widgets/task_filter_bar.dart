@@ -123,8 +123,11 @@ class _FilterMenu<T> extends StatelessWidget {
                 SizedBox(
                   width: 24,
                   child: value == selected
-                      ? Icon(Icons.check_rounded,
-                          size: 18, color: colorScheme.primary)
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: colorScheme.primary,
+                        )
                       : null,
                 ),
                 Text(labelOf(value)),
