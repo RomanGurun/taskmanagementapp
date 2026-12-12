@@ -1,27 +1,20 @@
 # Task Management App
 
-A clean, offline-first task management application built with **Flutter**, **Cubit**
-and **Hive**. It supports creating, editing, completing, deleting, searching,
-filtering and sorting tasks, with local persistence and light/dark themes.
+A clean, offline-first task management application built with **Flutter**, **Cubit**, and encrypted **Hive** storage. It supports creating, viewing, editing, completing, deleting, searching, filtering, and sorting tasks, with local persistence, light/dark themes, and end-to-end tests.
 
-This project was built as a technical assignment for a Junior Flutter Developer
-position.
+This project was built as a technical assignment for a Junior Flutter Developer position.
 
 ---
 
 ## Screenshots
 
-| Task list | Empty state |
-|---|---|
-| ![Task list](screenshots/task_list.png) | ![Empty state](screenshots/empty_state.png) |
+| Task list | Empty state | Task details |
+|---|---|---|
+| ![Task list](screenshots/task_list.png) | ![Empty state](screenshots/empty_state.png) | Capture from device (`TaskDetailScreen`) |
 
 | New task form | Delete confirmation | Dark mode |
 |---|---|---|
 | ![New task form](screenshots/new_task_form.png) | ![Delete confirmation](screenshots/delete_confirmation.png) | ![Dark mode](screenshots/dark_mode.png) |
-
-> Screenshots are generated from the real widget tree with:
-> `flutter test tool/generate_screenshots_test.dart`
-> (regenerate after UI changes).
 
 ---
 
@@ -29,61 +22,63 @@ position.
 
 ### Required
 
-- **Task listing** with title, description, priority, due date and status.
-- **Create task** with validated title and required due date.
-- **Edit task** with the existing values pre-filled.
-- **Delete task** with a confirmation dialog.
-- **Mark complete / pending** from the task card.
-- **Search by title**, **filter by status** and **filter by priority**.
-  Search and both filters work together.
-- **Local persistence** with Hive; tasks survive app restarts.
-- **Empty state** when storage is empty and a separate "no results" state for
-  active filters.
+- **Task listing** with title, short description, priority (`Low`, `Medium`, `High`), due date, and explicit status badge (`Pending` / `Completed`).
+- **Create task** with validated required title, optional description, priority selector, and required due date (with past-date overdue notice).
+- **Task details & edit task**: tapping a task card opens `TaskDetailScreen` with full un-truncated notes and quick actions; tapping Edit opens `TaskFormScreen` pre-populated with existing values.
+- **Delete task** with an explicit confirmation dialog from either the task list or detail screen.
+- **Mark complete / pending** with immediate visual differentiation (circular checkbox, strikethrough title, `StatusBadge`, and subtle card tint).
+- **Search by title**, **filter by status**, and **filter by priority** working together cleanly.
+- **Encrypted local persistence** with Hive (`HiveAesCipher`) and hardware-backed key storage (`flutter_secure_storage`).
+- **Empty & error states** for empty storage, empty filtered search results (with **Clear filters**), and retryable storage errors.
 
 ### Bonus
 
-- Dark mode with a persisted preference.
-- Sorting by due date, priority or recently added.
-- Overdue task indicator.
-- Pull-to-refresh.
-- Task statistics (total / pending / completed).
-- Responsive, max-width-constrained layout for tablets and desktop.
+- Dark mode with a persisted preference (`ThemeCubit`).
+- Deterministic sorting by due date, priority, or recently added (keeping pending tasks above completed ones).
+- Overdue task indicators calculated by calendar day.
+- Pull-to-refresh without clobbering existing content.
+- Task statistics summary (total, pending, done).
+- `TaskDetailScreen` for viewing complete task metadata and actions.
+- Responsive, max-width-constrained layout for phones, tablets, and desktop.
+- Integration test (`integration_test/app_test.dart`) and GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ---
 
-
 ## Architecture
 
-The project follows a **feature-first** structure with three layers inside the
-`tasks` feature:
+The project follows a **feature-first** structure with three layers inside the `tasks` feature:
 
 ```text
 lib/
-  main.dart                          # Bootstrap: Hive init, DI, runApp
-  app.dart                           # MaterialApp, providers, themes
+  main.dart                                   # Bootstrap with startup error recovery
+  app.dart                                    # MaterialApp, BlocProviders, StartupErrorApp
   core/
-    di/injection_container.dart      # get_it service locator
-    errors/app_exception.dart        # Domain-safe exceptions
-    theme/app_theme.dart             # Light and dark Material 3 themes
-    theme/theme_cubit.dart           # Persisted theme preference
+    di/injection_container.dart               # get_it composition root & encrypted Hive setup
+    errors/app_exception.dart                 # AppException, TaskStorageException, TaskValidationException
+    security/
+      encryption_key_provider.dart            # 256-bit AES key management via FlutterSecureStorage
+      hive_box_opener.dart                    # Encrypted Hive box opener + legacy plaintext migration
+    theme/app_theme.dart                      # Light and dark Material 3 themes
+    theme/theme_cubit.dart                    # Persisted theme preference
     utils/date_formatter.dart
-    widgets/                         # Reusable app-wide widgets
+    widgets/                                  # Reusable snackbar, confirm dialog, empty & error views
   features/tasks/
     domain/
-      entities/task.dart             # Immutable entity, Priority enum
-      entities/task_filters.dart     # Status/priority/sort enums
-      repositories/task_repository.dart
+      entities/task.dart                      # Immutable Task entity, Priority enum, validation limits
+      entities/task_filters.dart              # Status/priority/sort enums
+      repositories/task_repository.dart       # Storage-agnostic repository interface
     data/
-      models/task_model.dart         # Map <-> entity conversion
+      models/task_model.dart                  # Versioned Map <-> Entity DTO with strict type checks
       datasources/task_local_data_source.dart
       datasources/hive_task_local_data_source.dart
       repositories/task_repository_impl.dart
     presentation/
-      cubit/task_cubit.dart
-      cubit/task_state.dart
+      cubit/task_cubit.dart                   # CRUD, domain validation, concurrency guard, filter controls
+      cubit/task_state.dart                   # Immutable state + pure visibleTasks derivation
       screens/task_list_screen.dart
+      screens/task_detail_screen.dart
       screens/task_form_screen.dart
-      widgets/                       # Task card, filters, stats, search
+      widgets/                                # TaskCard, StatusBadge, PriorityBadge, filters, stats, search
 ```
 
 ### Dependency flow
@@ -93,24 +88,25 @@ flowchart LR
   UI[Widgets / Screens] --> Cubit[TaskCubit]
   Cubit --> Repo[TaskRepository interface]
   Repo --> DS[TaskLocalDataSource]
-  DS --> Hive[(Hive box)]
+  DS --> Hive[(Encrypted Hive box)]
+  KeyProvider[EncryptionKeyProvider] --> Hive
 ```
 
 - **Domain** contains no Flutter or Hive imports.
-- **Data** converts `Task` entities to `TaskModel` maps and wraps storage
-  failures in `TaskStorageException`.
-- **Presentation** only talks to the `TaskRepository` contract, so Cubits are
-  easy to unit test and storage can be replaced without touching the UI.
-- **DI** uses `get_it`; Hive boxes and dependencies are wired in a single
-  composition root (`configureDependencies`).
+- **Data** validates stored maps strictly in `TaskModel.fromMap`, isolates corrupt records in `HiveTaskLocalDataSource`, and wraps storage failures in `TaskStorageException`.
+- **Presentation** talks only to `TaskRepository` via `TaskCubit`, keeping widgets free of business logic.
+- **DI** wires encrypted storage and dependencies in `configureDependencies()`.
 
-### Why this architecture?
+---
 
-- It keeps business rules (filtering, sorting, CRUD sequencing) out of widgets.
-- The repository interface enables fast fakes/mocks in Cubit and widget tests.
-- The `TaskModel` mapping isolates the persistence format from the domain.
-- One `TaskCubit` owns the list and all list controls; filter results are a pure
-  getter on `TaskState`, avoiding duplicated filtering logic in the UI.
+## Security & Data Integrity
+
+- **Encryption at rest**: `tasks_box_v2` and `settings_box_v2` are encrypted with `HiveAesCipher` using a 256-bit random key stored in Android Keystore / iOS Keychain via `flutter_secure_storage` (`resetOnError: false`, `first_unlock_this_device`).
+- **Safe plaintext migration**: `openEncryptedHiveBox` automatically migrates any legacy unencrypted box entries into the encrypted box and deletes the legacy plaintext file from disk.
+- **Backup exclusion**: `android/app/src/main/AndroidManifest.xml` sets `android:allowBackup="false"` along with `backup_rules.xml` and `data_extraction_rules.xml` to block ADB/cloud extraction of local files.
+- **Corrupt-record isolation**: A single malformed map in Hive is safely isolated rather than failing the entire task list load.
+- **Concurrency & validation guards**: `TaskCubit` validates/normalizes inputs before persistence and tracks `busyTaskIds` to prevent duplicate overlapping writes on the same task.
+- **Startup recovery**: `main.dart` catches initialization failures and presents `StartupErrorApp` with a retry path instead of crashing on launch.
 
 ---
 
@@ -122,57 +118,20 @@ flowchart LR
 
 | Method | Responsibility |
 |---|---|
-| `loadTasks` / `refresh` | Read tasks from the repository, emit loading/success/failure |
-| `addTask` | Persist a new task, insert it into state, return success |
-| `updateTask` | Persist an edit, replace the task in state, return success |
-| `deleteTask` | Persist deletion, remove from state, return success |
-| `toggleCompletion` | Toggle status and persist through `updateTask` |
-| `searchChanged` | Update the title query |
-| `statusFilterChanged` | Update the status filter |
-| `priorityFilterChanged` | Update the priority filter |
-| `sortChanged` | Update the sort option |
-| `clearFilters` | Reset search and both filters |
-
-### `TaskState`
-
-`TaskState` keeps:
-
-- load status (`initial`, `loading`, `success`, `failure`),
-- all tasks,
-- search query,
-- status/priority filter values,
-- sort option,
-- an optional user-facing error message.
-
-`visibleTasks` applies search + status + priority filters and sorting as a pure
-derivation. It also keeps pending tasks before completed ones. Statistics
-(`totalCount`, `pendingCount`, `completedCount`) are derived from the same
-source of truth.
-
-Actions return `Future<bool>` so the form screen can decide whether to close,
-while failures are surfaced through the Cubit and shown as a SnackBar by the
-list screen's `BlocListener`.
+| `loadTasks` / `refresh` | Read tasks from the repository; separate load errors from transient action errors |
+| `addTask` | Validate/normalize task, persist via repository, append to state |
+| `updateTask` | Guard overlapping writes by task ID, validate, persist, replace by ID |
+| `deleteTask` | Persist deletion, remove from state, clear filters if the last task was removed |
+| `toggleCompletion` | Toggle completion status and persist through `updateTask` |
+| `searchChanged` | Update the title search query |
+| `statusFilterChanged` | Update the status filter (`All`, `Pending`, `Completed`) |
+| `priorityFilterChanged` | Update the priority filter (`All`, `Low`, `Medium`, `High`) |
+| `sortChanged` | Update the sort option (`Due date`, `Priority`, `Recently added`) |
+| `clearFilters` | Reset search query and both filters |
 
 ### `ThemeCubit`
 
-Stores the dark-mode preference in a Hive `settings_box`. The theme mode is
-optional-box aware so widget tests can instantiate it without Hive.
-
----
-
-## Local data persistence
-
-Tasks are stored in a Hive box named `tasks_box`.
-
-- Each task is stored as a plain `Map<String, dynamic>` keyed by task id.
-- Dates are stored as ISO-8601 strings.
-- No generated Hive adapters are required.
-- Missing/unknown priority values fall back to `Medium`.
-- Corrupt maps throw a `FormatException`, which the data source wraps in
-  `TaskStorageException`.
-- Empty storage returns an empty list and is treated as a successful load.
-
-`Hive.initFlutter()` is called once in `configureDependencies()`.
+Stores the dark-mode flag in the encrypted settings box and degrades gracefully if persisting the preference fails.
 
 ---
 
@@ -183,12 +142,14 @@ Tasks are stored in a Hive box named `tasks_box`.
 | `flutter_bloc` | Cubit state management |
 | `equatable` | Value equality for entities and state |
 | `get_it` | Dependency injection / service locator |
-| `hive_ce` / `hive_ce_flutter` | Local persistence |
-| `uuid` | Unique task ids |
+| `hive_ce` / `hive_ce_flutter` | Local persistence with AES-256 encryption |
+| `flutter_secure_storage` | Hardware-backed storage for the Hive encryption key |
+| `uuid` | Unique task IDs |
 | `intl` | Due-date formatting |
-| `bloc_test` | Cubit tests |
+| `bloc_test` | Cubit unit tests |
 | `mocktail` | Test doubles |
-| `flutter_lints` | Lint rules |
+| `integration_test` | End-to-end integration tests |
+| `flutter_lints` | Static analysis rules |
 
 ---
 
@@ -196,8 +157,8 @@ Tasks are stored in a Hive box named `tasks_box`.
 
 ### Requirements
 
-- Flutter SDK with Dart `>=3.6.0` (developed with Flutter 3.52 / Dart 3.12)
-- An emulator, simulator or physical device
+- Flutter SDK with Dart `>=3.8.0`
+- An Android/iOS emulator, simulator, or physical device
 
 ### Run the app
 
@@ -213,14 +174,14 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-The app starts with an empty task list. Use the **New task** button to create
-your first task.
-
 ---
 
-## Running tests
+## Running tests & checks
 
 ```bash
+# Formatting check
+dart format --output=none --set-exit-if-changed lib test integration_test
+
 # Static analysis
 flutter analyze
 
@@ -230,57 +191,17 @@ flutter test
 # With coverage
 flutter test --coverage
 
-# Regenerate README screenshots (optional)
-flutter test tool/generate_screenshots_test.dart
+# Integration test (on connected device/emulator or desktop test runner)
+flutter test integration_test/app_test.dart
 ```
 
-### Test coverage
+### Test suite overview
 
-| Layer | File | Cases |
+| Layer | Files | Coverage highlights |
 |---|---|---|
-| Cubit | `test/features/tasks/presentation/cubit/task_cubit_test.dart` | Initial state, load success/empty/failure, add, update, delete, status filter, priority filter, search, combined search + filters, completion toggle, action failure, clear filters |
-| Repository | `test/features/tasks/data/repositories/task_repository_impl_test.dart` | Fetch empty storage, add, multiple tasks, update, delete, persistence across box reopen, load/add/delete storage exceptions |
-| Widget | `test/features/tasks/presentation/screens/task_list_screen_test.dart` | Task rendering, empty state, status filter, priority filter, search, no-results + clear, completion interaction, delete confirmation (cancel + confirm), form validation, edit pre-fill |
-
-Widget tests use an in-memory `FakeTaskRepository`; repository tests use a real
-temporary Hive box (plus a mocked data source for error paths).
-
----
-
-## Error handling and edge cases
-
-- Storage reads/writes are wrapped in `TaskStorageException`.
-- Failed loads show a retryable error view; failed actions show a SnackBar and
-  keep the current list intact.
-- Empty storage is a success, not an error.
-- Empty filter results show a dedicated state with a **Clear filters** action.
-- Deleting requires explicit confirmation.
-- Due dates are compared by calendar day, so "today" is not overdue even late
-  in the day.
-- Text controllers and Cubits are disposed correctly.
-- `BuildContext` is re-checked after async gaps before navigation/SnackBars.
-
----
-
-## Design decisions
-
-- **Cubit over full Bloc**: each interaction maps to one clear method and there
-  is no need for an event class per action.
-- **Hive over SQLite/Isar**: offline-first, very small setup, no code
-  generation, and easy to test with a temporary directory.
-- **Repository interface**: keeps the Cubit independent of Hive and makes the
-  test suite fast and deterministic.
-- **Filtering in state**: `visibleTasks` is a pure getter, which makes combined
-  search/filter/sort easy to test and impossible to desynchronise.
-- **Single source of truth**: after a successful write the Cubit updates the
-  in-memory list from the persisted entity rather than re-reading storage.
-
----
-
-## Project status
-
-- [x] Required CRUD, status, search, filters and persistence
-- [x] Cubit + repository + widget tests
-- [x] Empty and error states
-- [x] Dark mode, sorting, overdue indicator, pull-to-refresh, statistics
-- [x] README and screenshots
+| Security & Core | `test/core/security/`, `test/core/theme/` | Key generation/validation/errors, AES box cipher & plaintext migration, `ThemeCubit` persistence & error tolerance |
+| Domain & Model | `test/features/tasks/domain/entities/task_test.dart`, `test/features/tasks/data/models/task_model_test.dart` | Calendar-day overdue logic, status labels, schema roundtrips, malformed field validation |
+| Repository | `test/features/tasks/data/repositories/task_repository_impl_test.dart` | Real Hive CRUD, reopen persistence, corrupt entry isolation, closed-box & mocked `TaskStorageException` wrapping |
+| Cubit | `test/features/tasks/presentation/cubit/task_cubit_test.dart` | All 10 required cases plus validation, update/delete errors, refresh preservation, concurrency lock, deterministic sort tie-breakers |
+| Widget | `test/features/tasks/presentation/screens/` | List rendering, empty & no-results states, error retry, filters, sort, dark mode, end-to-end create/edit, delete dialog, `TaskDetailScreen` actions |
+| Integration | `integration_test/app_test.dart` | Full end-to-end create, encrypted restart persistence, detail view, toggle, and delete flow |
