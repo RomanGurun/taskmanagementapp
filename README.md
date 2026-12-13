@@ -8,13 +8,13 @@ This project was built as a technical assignment for a Junior Flutter Developer 
 
 ## Screenshots
 
-| Task list | Empty state | Task details |
-|---|---|---|
-| ![Task list](screenshots/task_list.png) | ![Empty state](screenshots/empty_state.png) | Capture from device (`TaskDetailScreen`) |
+| Task list | Dark mode |
+|---|---|
+| ![Task list](screenshots/task_list.jpeg) | ![Dark mode](screenshots/dark_mode.jpeg) |
 
-| New task form | Delete confirmation | Dark mode |
+| Empty state | New task form | Delete confirmation |
 |---|---|---|
-| ![New task form](screenshots/new_task_form.png) | ![Delete confirmation](screenshots/delete_confirmation.png) | ![Dark mode](screenshots/dark_mode.png) |
+| ![Empty state](screenshots/empty_state.jpeg) | ![New task form](screenshots/new_task_form.jpeg) | ![Delete confirmation](screenshots/delete_confirmation.jpeg) |
 
 ---
 
