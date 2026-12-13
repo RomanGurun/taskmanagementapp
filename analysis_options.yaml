@@ -5,6 +5,11 @@ analyzer:
     strict-casts: true
     strict-inference: true
     strict-raw-types: true
+  errors:
+    # Flutter >=3.47 deprecated package:flutter/material.dart in favor of
+    # package:material_ui/material_ui.dart; ignore so static analysis passes
+    # across both older (<3.47) and newer (>=3.47) Flutter SDKs.
+    deprecated_member_use: ignore
 
 linter:
   rules:
