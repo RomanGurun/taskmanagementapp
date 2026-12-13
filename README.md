@@ -1,5 +1,7 @@
 # Task Management App
 
+[![CI](https://github.com/RomanGurun/taskmanagementapp/actions/workflows/ci.yml/badge.svg)](https://github.com/RomanGurun/taskmanagementapp/actions/workflows/ci.yml)
+
 A clean, offline-first task management application built with **Flutter**, **Cubit**, and encrypted **Hive** storage. It supports creating, viewing, editing, completing, deleting, searching, filtering, and sorting tasks, with local persistence, light/dark themes, and end-to-end tests.
 
 This project was built as a technical assignment for a Junior Flutter Developer position.
@@ -78,7 +80,8 @@ lib/
       screens/task_list_screen.dart
       screens/task_detail_screen.dart
       screens/task_form_screen.dart
-      widgets/                                # TaskCard, StatusBadge, PriorityBadge, filters, stats, search
+      utils/task_actions.dart                 # Shared navigation and confirmed delete helpers
+      widgets/                                # TaskCard, StatusBadge, PriorityBadge, TaskActionErrorListener, filters, stats, search
 ```
 
 ### Dependency flow
@@ -119,6 +122,7 @@ flowchart LR
 | Method | Responsibility |
 |---|---|
 | `loadTasks` / `refresh` | Read tasks from the repository; separate load errors from transient action errors |
+| `saveTask` | Normalize due date, assign ID/created timestamp on create, and delegate to `addTask` / `updateTask` |
 | `addTask` | Validate/normalize task, persist via repository, append to state |
 | `updateTask` | Guard overlapping writes by task ID, validate, persist, replace by ID |
 | `deleteTask` | Persist deletion, remove from state, clear filters if the last task was removed |
