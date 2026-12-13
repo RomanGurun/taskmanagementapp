@@ -12,7 +12,7 @@ This project was built as a technical assignment for a Junior Flutter Developer 
 
 - **App walkthrough video:** [Watch screen recording on Google Drive](https://drive.google.com/file/d/1fhUfKiIfD7yc0NAGHkAsInqiuC-xcyvg/view?usp=sharing)
 - **Media folder (video & screenshots):** [Open Google Drive folder](https://drive.google.com/drive/folders/1ERXh1j1psiQVjSjcynV1PFqfLnEWRz1c?usp=share_link)
-- **Android Release APK:** [Download app-release.apk](https://github.com/RomanGurun/taskmanagementapp/releases/latest/download/app-release.apk) ([View GitHub Release & SHA-256](https://github.com/RomanGurun/taskmanagementapp/releases/latest))
+- **Android Release APK:** [Download app-release.apk](https://github.com/RomanGurun/taskmanagementapp/releases/latest/download/app-release.apk) ([View GitHub Release & SHA-256](https://github.com/RomanGurun/taskmanagementapp/releases/latest)) — [Mirror on Google Drive](https://drive.google.com/file/d/1zpzICRxpF6n6yTKF_mlHBWHZyZexviH5/view?usp=sharing)
 
 | Task list | Dark mode |
 |---|---|
