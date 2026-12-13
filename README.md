@@ -219,3 +219,5 @@ flutter test integration_test/app_test.dart
 | Cubit | `test/features/tasks/presentation/cubit/task_cubit_test.dart` | All 10 required cases plus validation, update/delete errors, refresh preservation, concurrency lock, deterministic sort tie-breakers |
 | Widget | `test/features/tasks/presentation/screens/` | List rendering, empty & no-results states, error retry, filters, sort, dark mode, end-to-end create/edit, delete dialog, `TaskDetailScreen` actions |
 | Integration | `integration_test/app_test.dart` | Full end-to-end create, encrypted restart persistence, detail view, toggle, and delete flow |
+
+All 67 unit, repository, security, theme, and widget tests pass alongside `dart format` and `flutter analyze` (0 issues) — view live workflow runs on [GitHub Actions](https://github.com/RomanGurun/taskmanagementapp/actions/workflows/ci.yml).
