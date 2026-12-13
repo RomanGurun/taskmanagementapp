@@ -8,7 +8,10 @@ This project was built as a technical assignment for a Junior Flutter Developer 
 
 ---
 
-## Screenshots
+## Demo & Screenshots
+
+- **App walkthrough video:** [Watch screen recording on Google Drive](https://drive.google.com/file/d/1fhUfKiIfD7yc0NAGHkAsInqiuC-xcyvg/view?usp=sharing)
+- **Media folder (video & screenshots):** [Open Google Drive folder](https://drive.google.com/drive/folders/1ERXh1j1psiQVjSjcynV1PFqfLnEWRz1c?usp=share_link)
 
 | Task list | Dark mode |
 |---|---|
