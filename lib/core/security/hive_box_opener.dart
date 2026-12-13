@@ -50,7 +50,11 @@ Future<void> _migrateLegacyBox({
       await targetBox.putAll(entriesToCopy);
       await targetBox.flush();
     }
-  } finally {
+
     await legacyBox.deleteFromDisk();
+  } finally {
+    if (legacyBox.isOpen) {
+      await legacyBox.close();
+    }
   }
 }
