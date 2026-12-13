@@ -70,6 +70,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         ),
         body: SafeArea(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             child: Center(
               child: ConstrainedBox(
@@ -94,6 +95,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         textInputAction: TextInputAction.next,
                         textCapitalization: TextCapitalization.sentences,
                         maxLength: Task.maxTitleLength,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         decoration: const InputDecoration(
                           labelText: 'Task title',
                           hintText: 'e.g. Finish the Flutter assignment',
@@ -113,6 +116,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         maxLines: 5,
                         maxLength: Task.maxDescriptionLength,
                         textCapitalization: TextCapitalization.sentences,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         decoration: const InputDecoration(
                           labelText: 'Description (optional)',
                           hintText: 'Add a few notes about this task',

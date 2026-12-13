@@ -169,6 +169,7 @@ class _TaskList extends StatelessWidget {
       child: visibleTasks.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.only(bottom: 100),
               children: [
                 const SizedBox(height: 32),
@@ -196,6 +197,7 @@ class _TaskList extends StatelessWidget {
             )
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.only(top: 4, bottom: 96),
               itemCount: visibleTasks.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),

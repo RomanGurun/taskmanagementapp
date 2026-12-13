@@ -231,6 +231,29 @@ void main() {
       expect(find.text('Write report'), findsNothing);
     });
 
+    testWidgets('unfocuses search field when tapping outside', (tester) async {
+      final repository = FakeTaskRepository([
+        buildTask(id: 'a', title: 'Grocery shopping'),
+      ]);
+
+      await _pumpTaskList(tester, repository);
+
+      await tester.tap(find.byKey(const Key('task_search_field')));
+      await tester.pumpAndSettle();
+
+      final editableText = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const Key('task_search_field')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(editableText.focusNode.hasFocus, isTrue);
+
+      await tester.tap(find.text('My Tasks'));
+      await tester.pumpAndSettle();
+      expect(editableText.focusNode.hasFocus, isFalse);
+    });
+
     testWidgets('shows a no-results state and clears filters', (tester) async {
       final repository = FakeTaskRepository([
         buildTask(id: 'a', title: 'Grocery shopping'),

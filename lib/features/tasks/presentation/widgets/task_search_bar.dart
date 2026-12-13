@@ -41,6 +41,8 @@ class _TaskSearchBarState extends State<TaskSearchBar> {
       controller: widget.controller,
       textInputAction: TextInputAction.search,
       onChanged: widget.onChanged,
+      onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       decoration: InputDecoration(
         hintText: 'Search tasks by title',
         prefixIcon: const Icon(Icons.search_rounded),
