@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/theme_cubit.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../domain/entities/task_filters.dart';
 import '../cubit/task_cubit.dart';
 import '../cubit/task_state.dart';
 import '../utils/task_actions.dart';
@@ -72,6 +73,18 @@ class _TaskListScreenState extends State<TaskListScreen> {
             child: const Icon(Icons.add_rounded),
           ),
           body: BlocBuilder<TaskCubit, TaskState>(
+            buildWhen: (previous, current) {
+              final prevLoading = previous.isLoading && previous.tasks.isEmpty;
+              final currLoading = current.isLoading && current.tasks.isEmpty;
+              final prevError = previous.hasError && previous.tasks.isEmpty;
+              final currError = current.hasError && current.tasks.isEmpty;
+
+              return prevLoading != currLoading ||
+                  prevError != currError ||
+                  (currError &&
+                      previous.errorMessage != current.errorMessage) ||
+                  previous.tasks.isEmpty != current.tasks.isEmpty;
+            },
             builder: (context, state) {
               if (state.isLoading && state.tasks.isEmpty) {
                 return const Center(child: CircularProgressIndicator());
@@ -84,6 +97,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 );
               }
 
+              final cubit = context.read<TaskCubit>();
+
               return Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
@@ -92,41 +107,72 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     child: Column(
                       children: [
                         if (state.tasks.isNotEmpty) ...[
-                          TaskStatsBar(
-                            total: state.totalCount,
-                            pending: state.pendingCount,
-                            completed: state.completedCount,
+                          BlocSelector<
+                            TaskCubit,
+                            TaskState,
+                            ({int total, int pending, int completed})
+                          >(
+                            selector: (s) => (
+                              total: s.totalCount,
+                              pending: s.pendingCount,
+                              completed: s.completedCount,
+                            ),
+                            builder: (context, stats) => TaskStatsBar(
+                              total: stats.total,
+                              pending: stats.pending,
+                              completed: stats.completed,
+                            ),
                           ),
                           const SizedBox(height: 14),
                           TaskSearchBar(
                             controller: _searchController,
-                            onChanged: context.read<TaskCubit>().searchChanged,
+                            onChanged: cubit.searchChanged,
                           ),
                           const SizedBox(height: 10),
-                          TaskFilterBar(
-                            statusFilter: state.statusFilter,
-                            priorityFilter: state.priorityFilter,
-                            sortOption: state.sortOption,
-                            onStatusChanged: context
-                                .read<TaskCubit>()
-                                .statusFilterChanged,
-                            onPriorityChanged: context
-                                .read<TaskCubit>()
-                                .priorityFilterChanged,
-                            onSortChanged: context
-                                .read<TaskCubit>()
-                                .sortChanged,
-                            hasActiveFilters: state.hasActiveFilters,
-                            onClearFilters: () => _clearFilters(context),
+                          BlocSelector<
+                            TaskCubit,
+                            TaskState,
+                            ({
+                              StatusFilter status,
+                              PriorityFilter priority,
+                              SortOption sort,
+                              bool hasActiveFilters,
+                            })
+                          >(
+                            selector: (s) => (
+                              status: s.statusFilter,
+                              priority: s.priorityFilter,
+                              sort: s.sortOption,
+                              hasActiveFilters: s.hasActiveFilters,
+                            ),
+                            builder: (context, filters) => TaskFilterBar(
+                              statusFilter: filters.status,
+                              priorityFilter: filters.priority,
+                              sortOption: filters.sort,
+                              onStatusChanged: cubit.statusFilterChanged,
+                              onPriorityChanged: cubit.priorityFilterChanged,
+                              onSortChanged: cubit.sortChanged,
+                              hasActiveFilters: filters.hasActiveFilters,
+                              onClearFilters: () => _clearFilters(context),
+                            ),
                           ),
                           const SizedBox(height: 12),
                         ],
                         Expanded(
-                          child: _TaskList(
-                            state: state,
-                            onRefresh: context.read<TaskCubit>().refresh,
-                            onCreateTask: () => openTaskForm(context),
-                            onClearFilters: () => _clearFilters(context),
+                          child: BlocBuilder<TaskCubit, TaskState>(
+                            buildWhen: (previous, current) =>
+                                previous.tasks != current.tasks ||
+                                previous.searchQuery != current.searchQuery ||
+                                previous.statusFilter != current.statusFilter ||
+                                previous.priorityFilter !=
+                                    current.priorityFilter ||
+                                previous.sortOption != current.sortOption,
+                            builder: (context, listState) => _TaskList(
+                              state: listState,
+                              onRefresh: cubit.refresh,
+                              onCreateTask: () => openTaskForm(context),
+                              onClearFilters: () => _clearFilters(context),
+                            ),
                           ),
                         ),
                       ],
@@ -163,6 +209,7 @@ class _TaskList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visibleTasks = state.visibleTasks;
+    final cubit = context.read<TaskCubit>();
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -203,7 +250,6 @@ class _TaskList extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final task = visibleTasks[index];
-                final cubit = context.read<TaskCubit>();
 
                 return TaskCard(
                   key: ValueKey('task_card_${task.id}'),

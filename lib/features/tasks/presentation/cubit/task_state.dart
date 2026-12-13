@@ -46,7 +46,7 @@ class TaskState extends Equatable {
 
   int get pendingCount => tasks.where((task) => task.isPending).length;
 
-  int get completedCount => tasks.where((task) => task.isCompleted).length;
+  int get completedCount => tasks.length - pendingCount;
 
   /// Tasks after applying search, status/priority filters and sorting.
   ///

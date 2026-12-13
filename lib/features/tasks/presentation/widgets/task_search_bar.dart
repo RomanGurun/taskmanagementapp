@@ -16,10 +16,23 @@ class TaskSearchBar extends StatefulWidget {
 }
 
 class _TaskSearchBarState extends State<TaskSearchBar> {
+  late bool _hasText;
+
   @override
   void initState() {
     super.initState();
+    _hasText = widget.controller.text.isNotEmpty;
     widget.controller.addListener(_handleControllerChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant TaskSearchBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleControllerChange);
+      _hasText = widget.controller.text.isNotEmpty;
+      widget.controller.addListener(_handleControllerChange);
+    }
   }
 
   @override
@@ -29,13 +42,14 @@ class _TaskSearchBarState extends State<TaskSearchBar> {
   }
 
   void _handleControllerChange() {
-    if (mounted) setState(() {});
+    final hasText = widget.controller.text.isNotEmpty;
+    if (hasText != _hasText && mounted) {
+      setState(() => _hasText = hasText);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasText = widget.controller.text.isNotEmpty;
-
     return TextField(
       key: const Key('task_search_field'),
       controller: widget.controller,
@@ -46,7 +60,7 @@ class _TaskSearchBarState extends State<TaskSearchBar> {
       decoration: InputDecoration(
         hintText: 'Search tasks by title',
         prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: hasText
+        suffixIcon: _hasText
             ? IconButton(
                 key: const Key('clear_search_button'),
                 tooltip: 'Clear search',

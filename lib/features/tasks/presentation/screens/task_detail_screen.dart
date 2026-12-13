@@ -19,11 +19,19 @@ class TaskDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TaskActionErrorListener(
-      child: BlocBuilder<TaskCubit, TaskState>(
-        builder: (context, state) {
-          final task = state.tasks
-              .where((item) => item.id == taskId)
-              .firstOrNull;
+      child: BlocSelector<TaskCubit, TaskState, ({Task? task, bool isBusy})>(
+        selector: (state) {
+          Task? task;
+          for (final item in state.tasks) {
+            if (item.id == taskId) {
+              task = item;
+              break;
+            }
+          }
+          return (task: task, isBusy: state.busyTaskIds.contains(taskId));
+        },
+        builder: (context, selected) {
+          final task = selected.task;
           if (task == null) {
             return Scaffold(
               appBar: AppBar(title: const Text('Task details')),
@@ -35,7 +43,7 @@ class TaskDetailScreen extends StatelessWidget {
 
           final theme = Theme.of(context);
           final colorScheme = theme.colorScheme;
-          final isBusy = state.busyTaskIds.contains(task.id);
+          final isBusy = selected.isBusy;
           final isOverdue = task.isOverdue;
 
           return Scaffold(
